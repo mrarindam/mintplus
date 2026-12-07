@@ -30,6 +30,7 @@ export function detectMarketplace(urlObj: URL): MarketplaceType {
 
 export function detectChain(urlObj: URL, marketplace: MarketplaceType): ChainType {
   const full = `${urlObj.hostname}${urlObj.pathname}`.toLowerCase();
+  if (full.includes("robinhood")) return "ROBINHOOD";
   if (full.includes("/solana") || full.includes("chain=solana")) return "SOL";
   if (full.includes("/base") || full.includes("base:")) return "BASE";
   if (full.includes("/matic") || full.includes("/polygon")) return "POLYGON";
@@ -41,6 +42,14 @@ export function detectChain(urlObj: URL, marketplace: MarketplaceType): ChainTyp
   if (marketplace === "magiceden") return "SOL";
   if (marketplace === "zora") return "BASE";
   return "ETH";
+}
+
+export function extractOpenSeaFallbackImage(urlObj: URL): string | null {
+  const host = urlObj.hostname.toLowerCase().replace(/^www\./, "");
+  if (!host.includes("opensea.io")) return null;
+  const match = urlObj.pathname.match(/^\/collection\/([^/?#]+)/i);
+  if (!match?.[1]) return null;
+  return `https://opensea.io/collection/${encodeURIComponent(match[1])}/opengraph-image`;
 }
 
 function titleFromSlug(urlObj: URL, marketplace: MarketplaceType): string {
@@ -198,9 +207,10 @@ export async function parseNftUrl(rawUrl: string): Promise<ParsedNftMeta> {
   const marketplace = detectMarketplace(urlObj);
   const chain = detectChain(urlObj, marketplace);
   const fallbackTitle = titleFromSlug(urlObj, marketplace);
+  const openSeaFallbackImg = extractOpenSeaFallbackImage(urlObj);
 
   let title = fallbackTitle;
-  let imageUrl: string | null = null;
+  let imageUrl: string | null = openSeaFallbackImg;
   let description: string | null = null;
   let detectedMintAt: number | null = null;
   let detectedNote: string | null = null;
@@ -223,7 +233,9 @@ export async function parseNftUrl(rawUrl: string): Promise<ParsedNftMeta> {
     });
 
     if (!res.ok) {
-      fetchWarning = `Site blocked auto-preview (HTTP ${res.status}) — filled smart title from URL. Set mint time below.`;
+      fetchWarning = openSeaFallbackImg
+        ? "OpenSea collection title & logo ready — set your mint time below."
+        : `Site blocked auto-preview (HTTP ${res.status}) — filled smart title from URL. Set mint time below.`;
     } else {
       const contentType = res.headers.get("content-type") || "";
       if (contentType.includes("text/html") || contentType.includes("application/xhtml")) {
@@ -268,8 +280,9 @@ export async function parseNftUrl(rawUrl: string): Promise<ParsedNftMeta> {
       }
     }
   } catch {
-    fetchWarning =
-      "Could not auto-fetch preview (timeout or anti-bot). Smart title filled from URL — set your mint time below.";
+    fetchWarning = openSeaFallbackImg
+      ? "OpenSea collection title & logo ready — set your mint time below."
+      : "Could not auto-fetch preview (timeout or anti-bot). Smart title filled from URL — set your mint time below.";
   } finally {
     clearTimeout(timer);
   }

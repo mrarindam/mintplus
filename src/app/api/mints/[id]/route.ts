@@ -29,7 +29,7 @@ const patchSchema = z.object({
     .optional(),
   imageUrl: z.string().url().nullable().optional().or(z.literal("")),
   chain: z
-    .enum(["ETH", "SOL", "BASE", "POLYGON", "ARB", "BTC", "MONAD", "OTHER"])
+    .enum(["ETH", "SOL", "BASE", "POLYGON", "ARB", "BTC", "MONAD", "ROBINHOOD"])
     .optional(),
   mintPrice: z.string().trim().max(40).nullable().optional(),
   mintStage: z.enum(["PUBLIC", "WL", "FCFS", "GTD"]).optional(),

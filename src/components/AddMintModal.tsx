@@ -50,15 +50,15 @@ const QUICK_COUNTDOWNS = [
   { label: "+24h", hours: 24, mins: 0 },
 ];
 
-const CHAINS: ChainType[] = [
-  "ETH",
-  "SOL",
-  "BASE",
-  "POLYGON",
-  "ARB",
-  "BTC",
-  "MONAD",
-  "OTHER",
+const CHAINS: Array<{ value: ChainType; label: string }> = [
+  { value: "ETH", label: "ETH" },
+  { value: "SOL", label: "SOL" },
+  { value: "BASE", label: "BASE" },
+  { value: "POLYGON", label: "POLYGON" },
+  { value: "ARB", label: "ARB" },
+  { value: "BTC", label: "BTC" },
+  { value: "MONAD", label: "MONAD" },
+  { value: "ROBINHOOD", label: "Robinhood" },
 ];
 const STAGES: MintStage[] = ["PUBLIC", "WL", "FCFS", "GTD"];
 
@@ -394,17 +394,17 @@ export function AddMintModal({
               <div className="flex flex-wrap gap-1.5">
                 {CHAINS.map((c) => (
                   <button
-                    key={c}
+                    key={c.value}
                     type="button"
-                    onClick={() => setChain(c)}
+                    onClick={() => setChain(c.value)}
                     className={cn(
                       "rounded-lg border px-2.5 py-1 text-xs font-semibold transition",
-                      chain === c
+                      chain === c.value
                         ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
                         : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-white"
                     )}
                   >
-                    {c}
+                    {c.label}
                   </button>
                 ))}
               </div>

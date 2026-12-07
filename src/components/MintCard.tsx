@@ -56,8 +56,24 @@ const CHAIN_BADGE: Record<string, string> = {
   ARB: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
   BTC: "bg-amber-500/15 text-amber-300 border-amber-500/30",
   MONAD: "bg-purple-500/15 text-purple-300 border-purple-500/30",
-  OTHER: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  ROBINHOOD: "bg-lime-500/15 text-lime-300 border-lime-500/30",
 };
+
+function deriveFallbackImage(mint: NftMintDTO): string | null {
+  if (mint.imageUrl) return mint.imageUrl;
+  try {
+    const u = new URL(mint.url);
+    if (u.hostname.toLowerCase().includes("opensea.io")) {
+      const m = u.pathname.match(/^\/collection\/([^/?#]+)/i);
+      if (m?.[1]) {
+        return `https://opensea.io/collection/${encodeURIComponent(m[1])}/opengraph-image`;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
 
 const STAGE_BADGE: Record<string, string> = {
   GTD: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -88,6 +104,7 @@ export function MintCard({
   const diffMs = mint.mintAt - nowMs;
   const countdown = formatCountdownParts(diffMs);
   const market = getMarketplaceMeta(mint.marketplace);
+  const resolvedImageUrl = deriveFallbackImage(mint);
 
   const isMinted = mint.status === "MINTED";
   const isLive = !isMinted && (mint.status === "LIVE" || diffMs <= 0);
@@ -151,10 +168,10 @@ export function MintCard({
         <div className="flex items-start gap-3.5">
           {/* Thumbnail */}
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-950">
-            {mint.imageUrl && !imgFailed ? (
+            {resolvedImageUrl && !imgFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={mint.imageUrl}
+                src={resolvedImageUrl}
                 alt={mint.title}
                 onError={() => setImgFailed(true)}
                 className="h-full w-full object-cover"
@@ -229,10 +246,10 @@ export function MintCard({
               <span
                 className={cn(
                   "rounded-md border px-2 py-0.5 text-[10px] font-semibold",
-                  CHAIN_BADGE[mint.chain] || CHAIN_BADGE.OTHER
+                  CHAIN_BADGE[mint.chain] || "bg-slate-500/15 text-slate-300 border-slate-500/30"
                 )}
               >
-                {mint.chain}
+                {mint.chain === "ROBINHOOD" ? "Robinhood" : mint.chain}
               </span>
               <span
                 className={cn(

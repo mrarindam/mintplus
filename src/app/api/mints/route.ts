@@ -26,7 +26,7 @@ const createMintSchema = z.object({
     .default("custom"),
   imageUrl: z.string().url().nullable().optional().or(z.literal("")),
   chain: z
-    .enum(["ETH", "SOL", "BASE", "POLYGON", "ARB", "BTC", "MONAD", "OTHER"])
+    .enum(["ETH", "SOL", "BASE", "POLYGON", "ARB", "BTC", "MONAD", "ROBINHOOD"])
     .default("ETH"),
   mintPrice: z.string().trim().max(40).nullable().optional(),
   mintStage: z.enum(["PUBLIC", "WL", "FCFS", "GTD"]).default("PUBLIC"),

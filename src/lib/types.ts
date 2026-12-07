@@ -17,7 +17,7 @@ export type ChainType =
   | "ARB"
   | "BTC"
   | "MONAD"
-  | "OTHER";
+  | "ROBINHOOD";
 
 export type MintStage = "PUBLIC" | "WL" | "FCFS" | "GTD";
 
