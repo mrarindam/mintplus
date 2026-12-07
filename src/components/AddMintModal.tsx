@@ -91,28 +91,55 @@ export function AddMintModal({
   googleConnected,
   onSaved,
 }: AddMintModalProps) {
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const [marketplace, setMarketplace] = useState<MarketplaceType>("custom");
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [chain, setChain] = useState<ChainType>("ETH");
-  const [mintStage, setMintStage] = useState<MintStage>("PUBLIC");
-  const [mintPrice, setMintPrice] = useState("");
-  const [notes, setNotes] = useState("");
+  const initialTargetMs = editingMint
+    ? editingMint.mintAt
+    : Date.now() + 4 * 3600_000;
+  const initialDateParts = toLocalInputParts(initialTargetMs, false);
+  const initialOffsets = editingMint
+    ? (() => {
+        const existingOffsets = Array.from(
+          new Set(
+            editingMint.reminders
+              .filter((r) => r.offsetMinutes >= 0 && r.status !== "CANCELLED")
+              .map((r) => r.offsetMinutes)
+          )
+        );
+        return existingOffsets.length > 0 ? existingOffsets : defaultOffsets;
+      })()
+    : defaultOffsets;
+
+  const [url, setUrl] = useState(editingMint ? editingMint.url : initialUrl);
+  const [title, setTitle] = useState(editingMint ? editingMint.title : "");
+  const [marketplace, setMarketplace] = useState<MarketplaceType>(
+    editingMint ? editingMint.marketplace : "custom"
+  );
+  const [imageUrl, setImageUrl] = useState<string | null>(
+    editingMint ? editingMint.imageUrl : null
+  );
+  const [chain, setChain] = useState<ChainType>(
+    editingMint ? editingMint.chain : "ETH"
+  );
+  const [mintStage, setMintStage] = useState<MintStage>(
+    editingMint ? editingMint.mintStage : "PUBLIC"
+  );
+  const [mintPrice, setMintPrice] = useState(editingMint?.mintPrice || "");
+  const [notes, setNotes] = useState(editingMint?.notes || "");
 
   // Time modes: countdown ("Live in 4h 30m") OR exact date/time
-  const [timeMode, setTimeMode] = useState<"countdown" | "exact">("countdown");
+  const [timeMode, setTimeMode] = useState<"countdown" | "exact">(
+    editingMint ? "exact" : "countdown"
+  );
   const [relHours, setRelHours] = useState<number>(4);
   const [relMins, setRelMins] = useState<number>(0);
 
   const [exactUseUtc, setExactUseUtc] = useState(false);
-  const [exactDate, setExactDate] = useState("");
-  const [exactTime, setExactTime] = useState("");
+  const [exactDate, setExactDate] = useState(initialDateParts.date);
+  const [exactTime, setExactTime] = useState(initialDateParts.time);
 
-  const [offsets, setOffsets] = useState<number[]>(defaultOffsets);
+  const [offsets, setOffsets] = useState<number[]>(initialOffsets);
   const [customOffsetInput, setCustomOffsetInput] = useState("");
   const [finalStretchSnooze, setFinalStretchSnooze] = useState(
-    defaultFinalStretch
+    editingMint ? editingMint.finalStretchSnooze : defaultFinalStretch
   );
 
   const [parsing, setParsing] = useState(false);
@@ -120,62 +147,13 @@ export function AddMintModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Initialize form whenever modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    setParseFeedback(null);
-
-    if (editingMint) {
-      setUrl(editingMint.url);
-      setTitle(editingMint.title);
-      setMarketplace(editingMint.marketplace);
-      setImageUrl(editingMint.imageUrl);
-      setChain(editingMint.chain);
-      setMintStage(editingMint.mintStage);
-      setMintPrice(editingMint.mintPrice || "");
-      setNotes(editingMint.notes || "");
-      setTimeMode("exact");
-      setExactUseUtc(false);
-      const parts = toLocalInputParts(editingMint.mintAt, false);
-      setExactDate(parts.date);
-      setExactTime(parts.time);
-      const existingOffsets = Array.from(
-        new Set(
-          editingMint.reminders
-            .filter((r) => r.offsetMinutes >= 0 && r.status !== "CANCELLED")
-            .map((r) => r.offsetMinutes)
-        )
-      );
-      setOffsets(existingOffsets.length > 0 ? existingOffsets : defaultOffsets);
-      setFinalStretchSnooze(editingMint.finalStretchSnooze);
-    } else {
-      setUrl(initialUrl);
-      setTitle("");
-      setMarketplace("custom");
-      setImageUrl(null);
-      setChain("ETH");
-      setMintStage("PUBLIC");
-      setMintPrice("");
-      setNotes("");
-      setTimeMode("countdown");
-      setRelHours(4);
-      setRelMins(0);
-      const defaultTarget = Date.now() + 4 * 3600_000;
-      const parts = toLocalInputParts(defaultTarget, false);
-      setExactDate(parts.date);
-      setExactTime(parts.time);
-      setExactUseUtc(false);
-      setOffsets(defaultOffsets);
-      setFinalStretchSnooze(defaultFinalStretch);
-    }
-  }, [isOpen, editingMint, initialUrl, defaultOffsets, defaultFinalStretch]);
-
   // Auto-parse when opened with a pasted URL from quick-add bar
   useEffect(() => {
-    if (isOpen && !editingMint && initialUrl.trim().length > 6) {
-      handleAutoParse(initialUrl);
-    }
+    if (!isOpen || editingMint || initialUrl.trim().length <= 6) return;
+    const t = setTimeout(() => {
+      void handleAutoParse(initialUrl);
+    }, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialUrl, editingMint]);
 

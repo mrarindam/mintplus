@@ -139,15 +139,20 @@ export async function dispatchDueReminders(
     let telegramStatus = "SKIPPED";
     const errors: string[] = [];
 
-    // WhatsApp via CallMeBot (100% Free)
-    if (
-      userSettings?.whatsappEnabled &&
-      userSettings.whatsappPhone.trim() &&
-      userSettings.callmebotApiKey.trim()
-    ) {
+    // WhatsApp via CallMeBot (configured via .env / Vercel Env Vars)
+    const waPhone =
+      process.env.CALLMEBOT_PHONE?.trim() ||
+      userSettings?.whatsappPhone.trim() ||
+      "";
+    const waKey =
+      process.env.CALLMEBOT_API_KEY?.trim() ||
+      userSettings?.callmebotApiKey.trim() ||
+      "";
+
+    if (waPhone && waKey) {
       const wa = await sendCallMeBotWhatsApp({
-        phone: userSettings.whatsappPhone,
-        apiKey: userSettings.callmebotApiKey,
+        phone: waPhone,
+        apiKey: waKey,
         message,
       });
       whatsappStatus = wa.ok ? "SUCCESS" : "FAILED";
@@ -158,37 +163,28 @@ export async function dispatchDueReminders(
         mintId: mint.id,
         reminderId: reminder.id,
         channel: "whatsapp",
-        recipient: userSettings.whatsappPhone,
+        recipient: "Configured WhatsApp",
         message,
         status: wa.ok ? "SUCCESS" : "FAILED",
         responseDetail: wa.detail,
         createdAt: Date.now(),
       });
-    } else if (userSettings?.whatsappEnabled) {
-      whatsappStatus = "UNCONFIGURED";
-      await db.insert(notificationLogs).values({
-        id: crypto.randomUUID(),
-        mintId: mint.id,
-        reminderId: reminder.id,
-        channel: "whatsapp",
-        recipient: "Not configured",
-        message,
-        status: "SKIPPED",
-        responseDetail:
-          "Add your WhatsApp phone + free CallMeBot API key in Settings to enable WhatsApp delivery.",
-        createdAt: Date.now(),
-      });
     }
 
-    // Optional Free Telegram Backup
-    if (
-      userSettings?.telegramEnabled &&
-      userSettings.telegramBotToken.trim() &&
-      userSettings.telegramChatId.trim()
-    ) {
+    // Optional Free Telegram Backup (configured via .env / Vercel Env Vars)
+    const tgToken =
+      process.env.TELEGRAM_BOT_TOKEN?.trim() ||
+      userSettings?.telegramBotToken.trim() ||
+      "";
+    const tgChat =
+      process.env.TELEGRAM_CHAT_ID?.trim() ||
+      userSettings?.telegramChatId.trim() ||
+      "";
+
+    if (tgToken && tgChat) {
       const tg = await sendTelegramAlert({
-        botToken: userSettings.telegramBotToken,
-        chatId: userSettings.telegramChatId,
+        botToken: tgToken,
+        chatId: tgChat,
         message,
         mintUrl: mint.url,
       });
@@ -200,7 +196,7 @@ export async function dispatchDueReminders(
         mintId: mint.id,
         reminderId: reminder.id,
         channel: "telegram",
-        recipient: userSettings.telegramChatId,
+        recipient: "Configured Telegram",
         message,
         status: tg.ok ? "SUCCESS" : "FAILED",
         responseDetail: tg.detail,

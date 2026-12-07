@@ -64,26 +64,16 @@ export interface NftMintDTO {
 }
 
 export interface SettingsDTO {
-  whatsappEnabled: boolean;
-  whatsappPhone: string;
-  callmebotApiKey: string;
-  telegramEnabled: boolean;
-  telegramBotToken: string;
-  telegramChatId: string;
   webSoundEnabled: boolean;
   defaultOffsets: number[];
   defaultFinalStretch: boolean;
-  calendarFeedToken: string;
   timezone: string;
-  isEphemeralDb: boolean;
-  cronProtected: boolean;
-  // Google Calendar Direct Auto-Sync
-  googleClientId: string;
-  googleClientSecretConfigured: boolean;
-  googleEnvConfigured: boolean;
+  googleConfigured: boolean;
   googleConnected: boolean;
   googleEmail: string;
   googleCalendarAutoSync: boolean;
+  whatsappConfigured: boolean;
+  telegramConfigured: boolean;
 }
 
 export interface NotificationLogDTO {

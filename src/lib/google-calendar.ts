@@ -27,12 +27,13 @@ export function resolveGoogleOAuthCredentials(row?: SettingsRow | null): {
   const dbId = row?.googleClientId?.trim() || "";
   const dbSecret = row?.googleClientSecret?.trim() || "";
 
-  const clientId = dbId || envId;
-  const clientSecret = dbSecret || envSecret;
+  // Prefer environment variables (.env.local / Vercel Env Vars) first
+  const clientId = envId || dbId;
+  const clientSecret = envSecret || dbSecret;
   return {
     clientId,
     clientSecret,
-    fromEnv: Boolean(!dbId && envId && envSecret),
+    fromEnv: Boolean(envId && envSecret),
   };
 }
 

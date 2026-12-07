@@ -48,14 +48,12 @@ export async function POST(
 
     const results: Array<{ channel: string; ok: boolean; detail: string }> = [];
 
-    if (
-      userSettings?.whatsappEnabled &&
-      userSettings.whatsappPhone.trim() &&
-      userSettings.callmebotApiKey.trim()
-    ) {
+    const waPhone = process.env.CALLMEBOT_PHONE?.trim() || "";
+    const waKey = process.env.CALLMEBOT_API_KEY?.trim() || "";
+    if (waPhone && waKey) {
       const wa = await sendCallMeBotWhatsApp({
-        phone: userSettings.whatsappPhone,
-        apiKey: userSettings.callmebotApiKey,
+        phone: waPhone,
+        apiKey: waKey,
         message,
       });
       results.push({ channel: "whatsapp", ...wa });
@@ -65,7 +63,7 @@ export async function POST(
         mintId: mint.id,
         reminderId: null,
         channel: "whatsapp",
-        recipient: userSettings.whatsappPhone,
+        recipient: "Configured WhatsApp",
         message,
         status: wa.ok ? "SUCCESS" : "FAILED",
         responseDetail: wa.detail,
@@ -73,14 +71,12 @@ export async function POST(
       });
     }
 
-    if (
-      userSettings?.telegramEnabled &&
-      userSettings.telegramBotToken.trim() &&
-      userSettings.telegramChatId.trim()
-    ) {
+    const tgToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+    const tgChat = process.env.TELEGRAM_CHAT_ID?.trim() || "";
+    if (tgToken && tgChat) {
       const tg = await sendTelegramAlert({
-        botToken: userSettings.telegramBotToken,
-        chatId: userSettings.telegramChatId,
+        botToken: tgToken,
+        chatId: tgChat,
         message,
         mintUrl: mint.url,
       });
@@ -91,7 +87,7 @@ export async function POST(
         mintId: mint.id,
         reminderId: null,
         channel: "telegram",
-        recipient: userSettings.telegramChatId,
+        recipient: "Configured Telegram",
         message,
         status: tg.ok ? "SUCCESS" : "FAILED",
         responseDetail: tg.detail,
@@ -104,8 +100,7 @@ export async function POST(
         {
           ok: false,
           error:
-            "WhatsApp (CallMeBot) is not configured yet. Open 'Setup WhatsApp (Free)' to add your Phone + Free CallMeBot API Key!",
-          previewMessage: message,
+            "Optional WhatsApp/Telegram env variables are not configured. Set CALLMEBOT_* or TELEGRAM_* in .env.local / Vercel Env Vars.",
         },
         { status: 400 }
       );
@@ -113,7 +108,7 @@ export async function POST(
 
     const anyOk = results.some((r) => r.ok);
     return NextResponse.json(
-      { ok: anyOk, results, previewMessage: message },
+      { ok: anyOk, results },
       { status: anyOk ? 200 : 502 }
     );
   } catch (err) {

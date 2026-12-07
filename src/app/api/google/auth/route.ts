@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     if (!clientId || !clientSecret) {
       return NextResponse.redirect(
         `${origin}/?gcal=error&reason=${encodeURIComponent(
-          "Please save your free Google Client ID and Client Secret in Calendar Settings first."
+          "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in .env.local or Vercel Environment Variables."
         )}`
       );
     }

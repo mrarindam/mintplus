@@ -1,26 +1,16 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { ensureDatabase, getDatabaseUrl } from "@/db";
+import { ensureDatabase } from "@/db";
 import { settings } from "@/db/schema";
 import { resolveGoogleOAuthCredentials } from "@/lib/google-calendar";
 import type { SettingsDTO } from "@/lib/types";
 
 const updateSettingsSchema = z.object({
-  whatsappEnabled: z.boolean().optional(),
-  whatsappPhone: z.string().max(32).optional(),
-  callmebotApiKey: z.string().max(120).optional(),
-  telegramEnabled: z.boolean().optional(),
-  telegramBotToken: z.string().max(150).optional(),
-  telegramChatId: z.string().max(64).optional(),
   webSoundEnabled: z.boolean().optional(),
   defaultOffsets: z.array(z.number().int().min(0).max(10080)).optional(),
   defaultFinalStretch: z.boolean().optional(),
   timezone: z.string().min(2).max(64).optional(),
-  regenerateCalendarToken: z.boolean().optional(),
-  googleClientId: z.string().max(240).optional(),
-  googleClientSecret: z.string().max(240).optional(),
   googleCalendarAutoSync: z.boolean().optional(),
 });
 
@@ -35,33 +25,32 @@ function toSettingsDTO(row: typeof settings.$inferSelect): SettingsDTO {
     // keep default
   }
 
-  const { isEphemeral } = getDatabaseUrl();
   const oauth = resolveGoogleOAuthCredentials(row);
   const googleConnected = Boolean(
     row.googleRefreshToken.trim() ||
       (row.googleAccessToken.trim() && row.googleTokenExpiry > Date.now())
   );
 
+  const whatsappConfigured = Boolean(
+    process.env.CALLMEBOT_PHONE?.trim() &&
+      process.env.CALLMEBOT_API_KEY?.trim()
+  );
+  const telegramConfigured = Boolean(
+    process.env.TELEGRAM_BOT_TOKEN?.trim() &&
+      process.env.TELEGRAM_CHAT_ID?.trim()
+  );
+
   return {
-    whatsappEnabled: row.whatsappEnabled,
-    whatsappPhone: row.whatsappPhone,
-    callmebotApiKey: row.callmebotApiKey,
-    telegramEnabled: row.telegramEnabled,
-    telegramBotToken: row.telegramBotToken,
-    telegramChatId: row.telegramChatId,
     webSoundEnabled: row.webSoundEnabled,
     defaultOffsets: parsedOffsets,
     defaultFinalStretch: row.defaultFinalStretch,
-    calendarFeedToken: row.calendarFeedToken,
     timezone: row.timezone,
-    isEphemeralDb: isEphemeral,
-    cronProtected: Boolean(process.env.CRON_SECRET?.trim()),
-    googleClientId: oauth.clientId,
-    googleClientSecretConfigured: Boolean(oauth.clientSecret),
-    googleEnvConfigured: oauth.fromEnv,
+    googleConfigured: Boolean(oauth.clientId && oauth.clientSecret),
     googleConnected,
     googleEmail: row.googleEmail,
     googleCalendarAutoSync: row.googleCalendarAutoSync,
+    whatsappConfigured,
+    telegramConfigured,
   };
 }
 
@@ -116,31 +105,10 @@ export async function PUT(req: Request) {
     }
 
     const d = parsed.data;
-    const nextToken = d.regenerateCalendarToken
-      ? crypto.randomBytes(16).toString("hex")
-      : existing.calendarFeedToken;
 
     await db
       .update(settings)
       .set({
-        whatsappEnabled: d.whatsappEnabled ?? existing.whatsappEnabled,
-        whatsappPhone:
-          d.whatsappPhone !== undefined
-            ? d.whatsappPhone.trim()
-            : existing.whatsappPhone,
-        callmebotApiKey:
-          d.callmebotApiKey !== undefined
-            ? d.callmebotApiKey.trim()
-            : existing.callmebotApiKey,
-        telegramEnabled: d.telegramEnabled ?? existing.telegramEnabled,
-        telegramBotToken:
-          d.telegramBotToken !== undefined
-            ? d.telegramBotToken.trim()
-            : existing.telegramBotToken,
-        telegramChatId:
-          d.telegramChatId !== undefined
-            ? d.telegramChatId.trim()
-            : existing.telegramChatId,
         webSoundEnabled: d.webSoundEnabled ?? existing.webSoundEnabled,
         defaultOffsets:
           d.defaultOffsets !== undefined
@@ -149,17 +117,6 @@ export async function PUT(req: Request) {
         defaultFinalStretch:
           d.defaultFinalStretch ?? existing.defaultFinalStretch,
         timezone: d.timezone ?? existing.timezone,
-        calendarFeedToken: nextToken,
-        googleClientId:
-          d.googleClientId !== undefined
-            ? d.googleClientId.trim()
-            : existing.googleClientId,
-        // Only overwrite secret if user entered a non-empty value
-        googleClientSecret:
-          d.googleClientSecret !== undefined &&
-          d.googleClientSecret.trim().length > 0
-            ? d.googleClientSecret.trim()
-            : existing.googleClientSecret,
         googleCalendarAutoSync:
           d.googleCalendarAutoSync ?? existing.googleCalendarAutoSync,
         updatedAt: Date.now(),

@@ -11,7 +11,6 @@ import {
   Flame,
   History,
   Link2,
-  MessageCircle,
   Plus,
   RefreshCw,
   Search,
@@ -19,7 +18,6 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
-  Zap,
 } from "lucide-react";
 import { AddMintModal } from "./AddMintModal";
 import { LiveAlertBanner, type ActiveAlertItem } from "./LiveAlertBanner";
@@ -36,25 +34,16 @@ import type {
 import { cn, formatCountdownParts } from "@/lib/utils";
 
 const FALLBACK_SETTINGS: SettingsDTO = {
-  whatsappEnabled: true,
-  whatsappPhone: "",
-  callmebotApiKey: "",
-  telegramEnabled: false,
-  telegramBotToken: "",
-  telegramChatId: "",
   webSoundEnabled: true,
   defaultOffsets: [30, 10, 5, 1, 0],
   defaultFinalStretch: true,
-  calendarFeedToken: "",
   timezone: "Asia/Kolkata",
-  isEphemeralDb: false,
-  cronProtected: false,
-  googleClientId: "",
-  googleClientSecretConfigured: false,
-  googleEnvConfigured: false,
+  googleConfigured: false,
   googleConnected: false,
   googleEmail: "",
   googleCalendarAutoSync: true,
+  whatsappConfigured: false,
+  telegramConfigured: false,
 };
 
 type FilterTab = "active" | "urgent" | "live" | "minted";
@@ -75,9 +64,9 @@ export function MintPulseApp() {
   const [editingMint, setEditingMint] = useState<NftMintDTO | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<
-    "calendar" | "whatsapp" | "cron" | "defaults"
-  >("calendar");
+  const [settingsTab, setSettingsTab] = useState<"calendar" | "defaults">(
+    "calendar"
+  );
   const [logsOpen, setLogsOpen] = useState(false);
 
   const [activeAlerts, setActiveAlerts] = useState<ActiveAlertItem[]>([]);
@@ -177,41 +166,47 @@ export function MintPulseApp() {
     [fetchAllData, settings.webSoundEnabled, showToast]
   );
 
-  // Initial load + check ?snooze=<mintId> query param from WhatsApp alert links
+  // Initial load + handle ?snooze & ?gcal redirects
   useEffect(() => {
-    fetchAllData();
-    if (typeof window !== "undefined") {
-      if ("Notification" in window) {
-        setNotifPermission(Notification.permission);
+    const timer = setTimeout(() => {
+      void fetchAllData();
+      if (typeof window !== "undefined") {
+        if ("Notification" in window) {
+          setNotifPermission(Notification.permission);
+        }
+        const params = new URLSearchParams(window.location.search);
+        const snoozeId = params.get("snooze");
+        if (snoozeId) {
+          setSnoozeTargetId(snoozeId);
+        }
+        const gcalStatus = params.get("gcal");
+        if (gcalStatus === "connected") {
+          showToast(
+            "Google Calendar connected! New mints & snoozes will auto-pop on your phone.",
+            "ok"
+          );
+          window.history.replaceState({}, "", "/");
+        } else if (gcalStatus === "error") {
+          const reason =
+            params.get("reason") || "Could not connect Google Calendar.";
+          showToast(reason, "err");
+          setSettingsTab("calendar");
+          setSettingsOpen(true);
+          window.history.replaceState({}, "", "/");
+        }
       }
-      const params = new URLSearchParams(window.location.search);
-      const snoozeId = params.get("snooze");
-      if (snoozeId) {
-        setSnoozeTargetId(snoozeId);
-      }
-      const gcalStatus = params.get("gcal");
-      if (gcalStatus === "connected") {
-        showToast(
-          "Google Calendar connected! New mints & snoozes will auto-pop on your phone.",
-          "ok"
-        );
-        window.history.replaceState({}, "", "/");
-      } else if (gcalStatus === "error") {
-        const reason =
-          params.get("reason") || "Could not connect Google Calendar.";
-        showToast(reason, "err");
-        setSettingsTab("calendar");
-        setSettingsOpen(true);
-        window.history.replaceState({}, "", "/");
-      }
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchAllData, showToast]);
 
   // 1-second live countdown clock (client-only to prevent SSR hydration mismatch)
   useEffect(() => {
-    setNowMs(Date.now());
+    const immediate = setTimeout(() => setNowMs(Date.now()), 0);
     const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(immediate);
+      clearInterval(id);
+    };
   }, []);
 
   // 20-second live reminder heartbeat while tab is open
@@ -290,7 +285,7 @@ export function MintPulseApp() {
       }
       showToast(`Google Calendar updated! ${data.detail}`, "ok");
     } else {
-      showToast(data.detail || "Connect Google Calendar in Setup first.", "err");
+      showToast(data.detail || "Connect Google Calendar in Settings first.", "err");
       setSettingsTab("calendar");
       setSettingsOpen(true);
     }
@@ -360,16 +355,9 @@ export function MintPulseApp() {
     const data = await res.json();
     fetchLogs();
     if (res.ok && data.ok) {
-      showToast("Test WhatsApp reminder sent! Check your phone.", "ok");
+      showToast("Test alert sent!", "ok");
     } else {
-      showToast(
-        data.error || "Configure free CallMeBot WhatsApp in Setup first!",
-        "err"
-      );
-      if (!settings.whatsappPhone || !settings.callmebotApiKey) {
-        setSettingsTab("whatsapp");
-        setSettingsOpen(true);
-      }
+      showToast(data.error || "Test alert failed.", "err");
     }
   }
 
@@ -391,13 +379,6 @@ export function MintPulseApp() {
       showToast("Delivery logs cleared.", "info");
     }
   }
-
-  // Computed metrics & filtered lists
-  const whatsappConnected = Boolean(
-    settings.whatsappEnabled &&
-      settings.whatsappPhone.trim() &&
-      settings.callmebotApiKey.trim()
-  );
 
   const currentNow = nowMs ?? 0;
 
@@ -435,14 +416,19 @@ export function MintPulseApp() {
     const q = searchQuery.trim().toLowerCase();
     return mints.filter((m) => {
       if (q) {
-        const hay = `${m.title} ${m.url} ${m.chain} ${m.mintStage} ${m.notes || ""}`.toLowerCase();
+        const hay =
+          `${m.title} ${m.url} ${m.chain} ${m.mintStage} ${m.notes || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       const isMinted = m.status === "MINTED" || m.status === "ARCHIVED";
       const isLive =
-        !isMinted && (m.status === "LIVE" || (currentNow > 0 && m.mintAt <= currentNow));
+        !isMinted &&
+        (m.status === "LIVE" || (currentNow > 0 && m.mintAt <= currentNow));
       const isUrgent =
-        !isMinted && !isLive && currentNow > 0 && m.mintAt - currentNow <= 60 * 60_000;
+        !isMinted &&
+        !isLive &&
+        currentNow > 0 &&
+        m.mintAt - currentNow <= 60 * 60_000;
 
       if (filter === "minted") return isMinted;
       if (filter === "live") return isLive;
@@ -452,21 +438,34 @@ export function MintPulseApp() {
   }, [mints, searchQuery, filter, currentNow]);
 
   const snoozeTargetMint = useMemo(
-    () => (snoozeTargetId ? mints.find((m) => m.id === snoozeTargetId) ?? null : null),
+    () =>
+      snoozeTargetId
+        ? mints.find((m) => m.id === snoozeTargetId) ?? null
+        : null,
     [mints, snoozeTargetId]
   );
 
-  const utcClock = nowMs ? new Date(nowMs).toISOString().slice(11, 19) : "--:--:--";
+  const utcClock = nowMs
+    ? new Date(nowMs).toISOString().slice(11, 19)
+    : "--:--:--";
+
+  const externalAlertsConfigured =
+    settings.whatsappConfigured || settings.telegramConfigured;
 
   return (
     <div className="bg-grid-subtle relative min-h-screen pb-24">
       {/* Top Sticky Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#06080E]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          {/* Brand */}
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          {/* Brand with Custom AI Logo */}
           <div className="flex items-center gap-3">
-            <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/20">
-              <Zap className="h-5 w-5 fill-slate-950" />
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#06080E] shadow-lg shadow-emerald-500/20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="MintPulse Logo"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -474,11 +473,11 @@ export function MintPulseApp() {
                   MintPulse
                 </h1>
                 <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                  100% Free
+                  Pro Terminal
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Personal NFT Mint Countdown &amp; WhatsApp Bot
+                Personal NFT Mint Countdown &amp; Calendar Alert Bot
               </p>
             </div>
           </div>
@@ -486,12 +485,12 @@ export function MintPulseApp() {
           {/* Right Action Controls */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Live UTC Clock */}
-            <div className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-300 md:flex">
+            <div className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-slate-300 lg:flex">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
               <span>{utcClock} UTC</span>
             </div>
 
-            {/* Primary Phone Alerts: Google Calendar Connect Pill */}
+            {/* Google Calendar Connect / Status Pill */}
             <button
               type="button"
               onClick={() => {
@@ -513,24 +512,6 @@ export function MintPulseApp() {
               {settings.googleConnected
                 ? "G-Cal Synced"
                 : "Connect Google Calendar"}
-            </button>
-
-            {/* Optional WhatsApp Setup Pill */}
-            <button
-              type="button"
-              onClick={() => {
-                setSettingsTab("whatsapp");
-                setSettingsOpen(true);
-              }}
-              className={cn(
-                "hidden items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition sm:inline-flex",
-                whatsappConnected
-                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
-                  : "border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/10 hover:text-white"
-              )}
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              {whatsappConnected ? "WhatsApp Ready" : "WhatsApp"}
             </button>
 
             {/* Sound Toggle */}
@@ -573,10 +554,10 @@ export function MintPulseApp() {
             <button
               type="button"
               onClick={() => {
-                setSettingsTab("cron");
+                setSettingsTab("defaults");
                 setSettingsOpen(true);
               }}
-              title="Settings & Vercel 24/7 Setup"
+              title="Defaults & Calendar Settings"
               className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
               <Settings className="h-4 w-4" />
@@ -614,8 +595,7 @@ export function MintPulseApp() {
               </h2>
               <p className="mt-1 text-xs text-slate-400 sm:text-sm">
                 Save your mint link, set a countdown or exact time, and get automatic{" "}
-                <strong className="text-slate-200">WhatsApp</strong> &amp;{" "}
-                <strong className="text-slate-200">Google Calendar</strong> reminders down to the final 1-minute snooze.
+                <strong className="text-slate-200">Google Calendar</strong> phone popups down to the final 1-minute snooze.
               </p>
             </div>
 
@@ -677,13 +657,16 @@ export function MintPulseApp() {
             </div>
             <p className="tabular-clock mt-1.5 truncate text-xl font-bold text-cyan-300">
               {stats.nextUpcoming && nowMs
-                ? formatCountdownParts(stats.nextUpcoming.mintAt - nowMs).compact
+                ? formatCountdownParts(stats.nextUpcoming.mintAt - nowMs)
+                    .compact
                 : stats.liveCount > 0
                   ? "LIVE NOW!"
                   : "—"}
             </p>
             <p className="mt-0.5 truncate text-[11px] text-slate-500">
-              {stats.nextUpcoming ? stats.nextUpcoming.title : "Add a mint link above"}
+              {stats.nextUpcoming
+                ? stats.nextUpcoming.title
+                : "Add a mint link above"}
             </p>
           </div>
 
@@ -696,7 +679,7 @@ export function MintPulseApp() {
               {stats.pendingAlerts}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Auto-checked every 20s live + cron
+              Live heartbeat + phone popups
             </p>
           </div>
 
@@ -706,7 +689,9 @@ export function MintPulseApp() {
               <Activity
                 className={cn(
                   "h-4 w-4",
-                  settings.googleConnected ? "text-emerald-400" : "text-cyan-400"
+                  settings.googleConnected
+                    ? "text-emerald-400"
+                    : "text-cyan-400"
                 )}
               />
             </div>
@@ -716,7 +701,7 @@ export function MintPulseApp() {
                 settings.googleConnected ? "text-emerald-300" : "text-cyan-300"
               )}
             >
-              {settings.googleConnected ? "Auto-Synced" : "Connect Free"}
+              {settings.googleConnected ? "Auto-Synced" : "Not Connected"}
             </p>
             <button
               type="button"
@@ -728,7 +713,7 @@ export function MintPulseApp() {
             >
               {settings.googleConnected
                 ? settings.googleEmail || "5 rapid phone popups active"
-                : "2-min Google Calendar setup →"}
+                : "Connect Google Calendar →"}
             </button>
           </div>
         </section>
@@ -796,7 +781,7 @@ export function MintPulseApp() {
         {/* Mints Grid */}
         <section className="mt-5">
           {loading ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
@@ -815,7 +800,7 @@ export function MintPulseApp() {
                   : "No Mints Match This Filter"}
               </h3>
               <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
-                Paste any OpenSea, Magic Eden, Zora, X/Twitter, or custom mint link above. Set how many hours/minutes until live (or exact time), pick your reminder offsets (like 10m, 5m, 1m), and MintPulse will alert your WhatsApp &amp; Google Calendar automatically!
+                Paste any OpenSea, Magic Eden, Zora, X/Twitter, or custom mint link above. Set how many hours/minutes until live (or exact time), pick your reminder offsets (like 10m, 5m, 1m), and MintPulse will push instant alerts to your Google Calendar!
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 <button
@@ -840,7 +825,7 @@ export function MintPulseApp() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20"
                   >
                     <CalendarCheck2 className="h-4 w-4" />
-                    Connect Google Calendar (Free)
+                    Connect Google Calendar
                   </button>
                 )}
               </div>
@@ -854,6 +839,7 @@ export function MintPulseApp() {
                   nowMs={currentNow || mint.mintAt - 1000}
                   timezone={settings.timezone}
                   googleConnected={settings.googleConnected}
+                  externalAlertsConfigured={externalAlertsConfigured}
                   onEdit={(m) => {
                     setEditingMint(m);
                     setModalInitialUrl("");
@@ -876,30 +862,36 @@ export function MintPulseApp() {
       </main>
 
       {/* Modals & Drawers */}
-      <AddMintModal
-        isOpen={addModalOpen}
-        onClose={() => {
-          setAddModalOpen(false);
-          setEditingMint(null);
-          setModalInitialUrl("");
-        }}
-        initialUrl={modalInitialUrl}
-        editingMint={editingMint}
-        defaultOffsets={settings.defaultOffsets}
-        defaultFinalStretch={settings.defaultFinalStretch}
-        timezone={settings.timezone}
-        googleConnected={settings.googleConnected}
-        onSaved={handleMintSaved}
-      />
+      {addModalOpen && (
+        <AddMintModal
+          key={`${editingMint?.id || "new"}-${modalInitialUrl}`}
+          isOpen={addModalOpen}
+          onClose={() => {
+            setAddModalOpen(false);
+            setEditingMint(null);
+            setModalInitialUrl("");
+          }}
+          initialUrl={modalInitialUrl}
+          editingMint={editingMint}
+          defaultOffsets={settings.defaultOffsets}
+          defaultFinalStretch={settings.defaultFinalStretch}
+          timezone={settings.timezone}
+          googleConnected={settings.googleConnected}
+          onSaved={handleMintSaved}
+        />
+      )}
 
-      <SettingsModal
-        isOpen={settingsOpen}
-        initialTab={settingsTab}
-        onClose={() => setSettingsOpen(false)}
-        settings={settings}
-        onUpdated={(next) => setSettings(next)}
-        onRefreshAll={fetchAllData}
-      />
+      {settingsOpen && (
+        <SettingsModal
+          key={settingsTab}
+          isOpen={settingsOpen}
+          initialTab={settingsTab}
+          onClose={() => setSettingsOpen(false)}
+          settings={settings}
+          onUpdated={(next) => setSettings(next)}
+          onRefreshAll={fetchAllData}
+        />
+      )}
 
       <LogsDrawer
         isOpen={logsOpen}

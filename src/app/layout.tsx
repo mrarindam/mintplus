@@ -18,9 +18,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MintPulse — Personal NFT Mint Reminder & WhatsApp Alert Terminal",
+  title: "MintPulse — Personal NFT Mint Reminder & Calendar Alert Terminal",
   description:
-    "100% Free personal NFT mint tracker with live countdowns, WhatsApp CallMeBot reminders, Google Calendar sync, and final-minute snoozing.",
+    "Personal NFT mint tracker with live countdowns, Google Calendar multi-popup phone alerts, and final-minute snoozing.",
 };
 
 export const viewport: Viewport = {

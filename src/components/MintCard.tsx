@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   AlarmClock,
+  AlertTriangle,
   Bell,
   Calendar,
   CalendarCheck2,
@@ -18,7 +19,6 @@ import {
   Send,
   Sparkles,
   Trash2,
-  AlertTriangle,
 } from "lucide-react";
 import { buildGoogleCalendarUrl } from "@/lib/calendar";
 import type { NftMintDTO } from "@/lib/types";
@@ -34,6 +34,7 @@ interface MintCardProps {
   nowMs: number;
   timezone: string;
   googleConnected: boolean;
+  externalAlertsConfigured: boolean;
   onEdit: (mint: NftMintDTO) => void;
   onDelete: (id: string) => Promise<void>;
   onMarkMinted: (mint: NftMintDTO) => Promise<void>;
@@ -70,6 +71,7 @@ export function MintCard({
   nowMs,
   timezone,
   googleConnected,
+  externalAlertsConfigured,
   onEdit,
   onDelete,
   onMarkMinted,
@@ -132,14 +134,11 @@ export function MintCard({
   return (
     <article
       className={cn(
-        "group relative flex flex-col justify-between rounded-2xl border bg-[#0B0F1A]/90 p-5 backdrop-blur-xl transition-all duration-200",
+        "group relative flex min-w-0 flex-col justify-between rounded-2xl border bg-[#0B0F1A]/90 p-5 backdrop-blur-xl transition-all duration-200",
         isMinted && "border-white/[0.06] opacity-75 hover:opacity-100",
-        isLive &&
-          "border-emerald-400/45 shadow-lg shadow-emerald-950/40",
-        isCritical &&
-          "animate-urgent-card border-rose-500/55 bg-[#130C18]/95",
-        isApproaching &&
-          "border-amber-400/35 shadow-lg shadow-amber-950/25",
+        isLive && "border-emerald-400/45 shadow-lg shadow-emerald-950/40",
+        isCritical && "animate-urgent-card border-rose-500/55 bg-[#130C18]/95",
+        isApproaching && "border-amber-400/35 shadow-lg shadow-amber-950/25",
         !isMinted &&
           !isLive &&
           !isCritical &&
@@ -148,11 +147,12 @@ export function MintCard({
       )}
     >
       {/* Top Header: Thumbnail + Title + Badges */}
-      <div>
+      <div className="min-w-0">
         <div className="flex items-start gap-3.5">
           {/* Thumbnail */}
           <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-950">
             {mint.imageUrl && !imgFailed ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={mint.imageUrl}
                 alt={mint.title}
@@ -180,7 +180,7 @@ export function MintCard({
           {/* Info */}
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="line-clamp-2 font-display text-base font-bold leading-snug text-white">
+              <h3 className="line-clamp-2 break-words font-display text-base font-bold leading-snug text-white">
                 {mint.title}
               </h3>
               <div className="flex shrink-0 items-center gap-1">
@@ -260,10 +260,10 @@ export function MintCard({
           </div>
         </div>
 
-        {/* Countdown Display Panel */}
+        {/* Countdown Display Panel — Stacked 2-Row Layout (Zero Overflow at Any Width) */}
         <div
           className={cn(
-            "mt-4 rounded-xl border px-4 py-3",
+            "mt-4 overflow-hidden rounded-xl border px-4 py-3",
             isMinted
               ? "border-emerald-500/20 bg-emerald-500/5"
               : isLive
@@ -275,82 +275,82 @@ export function MintCard({
                     : "border-white/[0.07] bg-black/35"
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-                {isMinted
-                  ? "Status"
-                  : isLive
-                    ? "Mint Window"
-                    : isCritical
-                      ? "Final Countdown!"
-                      : "Starts In"}
-              </p>
+          {/* Row 1: Label + Exact Date/Time */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+              {isMinted
+                ? "Status"
+                : isLive
+                  ? "Mint Window"
+                  : isCritical
+                    ? "Final Countdown!"
+                    : "Starts In"}
+            </p>
 
-              {isMinted ? (
-                <div className="mt-0.5 flex items-center gap-1.5 font-display text-lg font-bold text-emerald-300">
-                  <Check className="h-5 w-5" />
-                  MINTED
-                </div>
-              ) : isLive ? (
-                <div className="mt-0.5 flex items-center gap-2 font-display text-xl font-bold text-emerald-300">
-                  <Flame className="h-5 w-5 animate-bounce text-emerald-400" />
-                  MINT LIVE NOW
-                </div>
-              ) : (
-                <div
-                  className={cn(
-                    "tabular-clock mt-0.5 text-2xl font-bold tracking-tight",
-                    isCritical
-                      ? "text-rose-300"
-                      : isApproaching
-                        ? "text-amber-200"
-                        : "text-white"
-                  )}
-                >
-                  {countdown.days > 0 && (
-                    <>
-                      <span>{countdown.days}d</span>
-                      <span className="mx-1 text-slate-500">:</span>
-                    </>
-                  )}
-                  <span>{pad(countdown.hours)}h</span>
-                  <span className="mx-1 text-slate-500">:</span>
-                  <span>{pad(countdown.minutes)}m</span>
-                  <span className="mx-1 text-slate-500">:</span>
-                  <span
-                    className={cn(
-                      isCritical ? "text-rose-400" : "text-cyan-300"
-                    )}
-                  >
-                    {pad(countdown.seconds)}s
-                  </span>
-                </div>
-              )}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-slate-300">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Clock className="h-3 w-3 shrink-0 text-slate-400" />
+                {formatReadableDateTime(mint.mintAt, timezone)}
+              </span>
+              <span className="whitespace-nowrap font-mono text-[10px] text-slate-500">
+                ({new Date(mint.mintAt).toISOString().slice(11, 16)} UTC)
+              </span>
             </div>
+          </div>
 
-            <div className="shrink-0 text-right">
-              <div className="flex items-center justify-end gap-1 whitespace-nowrap text-xs font-medium text-slate-200">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                <span>{formatReadableDateTime(mint.mintAt, timezone)}</span>
+          {/* Row 2: Full-Width Tabular Countdown Clock */}
+          <div className="mt-1.5">
+            {isMinted ? (
+              <div className="flex items-center gap-1.5 font-display text-lg font-bold text-emerald-300">
+                <Check className="h-5 w-5" />
+                MINTED
               </div>
-              <p className="mt-0.5 whitespace-nowrap font-mono text-[10px] text-slate-400">
-                {new Date(mint.mintAt).toISOString().slice(11, 16)} UTC
-              </p>
-            </div>
+            ) : isLive ? (
+              <div className="flex items-center gap-2 font-display text-xl font-bold text-emerald-300">
+                <Flame className="h-5 w-5 animate-bounce text-emerald-400" />
+                MINT LIVE NOW
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  "tabular-clock flex flex-wrap items-baseline gap-x-1 text-xl font-bold tracking-tight sm:text-2xl",
+                  isCritical
+                    ? "text-rose-300"
+                    : isApproaching
+                      ? "text-amber-200"
+                      : "text-white"
+                )}
+              >
+                {countdown.days > 0 && (
+                  <>
+                    <span>{countdown.days}d</span>
+                    <span className="text-slate-500">:</span>
+                  </>
+                )}
+                <span>{pad(countdown.hours)}h</span>
+                <span className="text-slate-500">:</span>
+                <span>{pad(countdown.minutes)}m</span>
+                <span className="text-slate-500">:</span>
+                <span
+                  className={cn(isCritical ? "text-rose-400" : "text-cyan-300")}
+                >
+                  {pad(countdown.seconds)}s
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Notes */}
         {mint.notes && (
-          <p className="mt-2.5 line-clamp-2 text-xs text-slate-400">
+          <p className="mt-2.5 line-clamp-2 break-words text-xs text-slate-400">
             {mint.notes}
           </p>
         )}
 
         {/* Scheduled Reminders Strip */}
         <div className="mt-3.5">
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="flex items-center gap-1.5 font-medium text-slate-400">
               <Bell className="h-3.5 w-3.5 text-cyan-400" />
               Alerts ({visibleReminders.length})
@@ -486,7 +486,10 @@ export function MintCard({
                 <button
                   type="button"
                   onClick={() => {
-                    const n = Math.max(1, Math.min(120, Number(customSnoozeMins) || 1));
+                    const n = Math.max(
+                      1,
+                      Math.min(120, Number(customSnoozeMins) || 1)
+                    );
                     handleSnoozeClick(n, "relative");
                   }}
                   className="flex-1 rounded-lg bg-white/10 py-1 text-xs font-semibold text-white transition hover:bg-white/20"
@@ -505,7 +508,7 @@ export function MintCard({
             onClick={() =>
               setOpenMenu(openMenu === "calendar" ? null : "calendar")
             }
-            title="Add to Google Calendar / Phone Alarm"
+            title="Sync with Google Calendar / Phone Alarms"
             className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
           >
             <Calendar className="h-3.5 w-3.5" />
@@ -559,7 +562,7 @@ export function MintCard({
                   <div>
                     <p className="font-semibold">Connect Auto Phone Alerts</p>
                     <p className="text-[10px] text-emerald-200/75">
-                      Free 1-time Google Calendar link
+                      1-click Google Calendar sync
                     </p>
                   </div>
                 </button>
@@ -597,16 +600,18 @@ export function MintCard({
           )}
         </div>
 
-        {/* Instant WhatsApp Test Ping for this Mint */}
-        <button
-          type="button"
-          disabled={busyAction === "test"}
-          onClick={handleTest}
-          title="Send test WhatsApp reminder for this NFT right now"
-          className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:border-emerald-400/40 hover:bg-emerald-500/15 hover:text-emerald-300 disabled:opacity-50"
-        >
-          <Send className="h-3.5 w-3.5" />
-        </button>
+        {/* Optional Test Ping (only shown if WhatsApp/Telegram env is configured) */}
+        {externalAlertsConfigured && (
+          <button
+            type="button"
+            disabled={busyAction === "test"}
+            onClick={handleTest}
+            title="Send test alert ping now"
+            className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:border-emerald-400/40 hover:bg-emerald-500/15 hover:text-emerald-300 disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
     </article>
   );

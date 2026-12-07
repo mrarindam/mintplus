@@ -5,16 +5,16 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "MintPulse — NFT Mint Reminder Bot",
     short_name: "MintPulse",
     description:
-      "100% Free Personal NFT Mint Countdown, WhatsApp & Google Calendar Reminder Bot",
+      "100% Free Personal NFT Mint Countdown & Google Calendar Multi-Popup Alert Terminal",
     start_url: "/",
     display: "standalone",
     background_color: "#06080E",
     theme_color: "#10B981",
     icons: [
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/logo.png",
+        sizes: "512x512",
+        type: "image/png",
       },
     ],
   };
