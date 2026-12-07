@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   Bell,
@@ -11,6 +12,7 @@ import {
   Flame,
   History,
   Link2,
+  Lock,
   Plus,
   RefreshCw,
   Search,
@@ -49,6 +51,7 @@ const FALLBACK_SETTINGS: SettingsDTO = {
 type FilterTab = "active" | "urgent" | "live" | "minted";
 
 export function MintPulseApp() {
+  const router = useRouter();
   const [mints, setMints] = useState<NftMintDTO[]>([]);
   const [settings, setSettings] = useState<SettingsDTO>(FALLBACK_SETTINGS);
   const [logs, setLogs] = useState<NotificationLogDTO[]>([]);
@@ -380,6 +383,12 @@ export function MintPulseApp() {
     }
   }
 
+  async function handleLockTerminal() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/login");
+    router.refresh();
+  }
+
   const currentNow = nowMs ?? 0;
 
   const stats = useMemo(() => {
@@ -561,6 +570,16 @@ export function MintPulseApp() {
               className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
               <Settings className="h-4 w-4" />
+            </button>
+
+            {/* Lock Terminal Button */}
+            <button
+              type="button"
+              onClick={handleLockTerminal}
+              title="Lock MintPulse Terminal"
+              className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:border-rose-400/35 hover:bg-rose-500/15 hover:text-rose-200"
+            >
+              <Lock className="h-4 w-4" />
             </button>
 
             {/* Primary Add CTA */}

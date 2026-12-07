@@ -181,6 +181,20 @@ export async function ensureDatabase(): Promise<LibSQLDatabase<typeof schema>> {
         );
       `);
 
+      await client.execute(`
+        CREATE TABLE IF NOT EXISTS auth_attempts (
+          id TEXT PRIMARY KEY,
+          ip_hash TEXT NOT NULL,
+          success INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL
+        );
+      `);
+
+      await client.execute(`
+        CREATE INDEX IF NOT EXISTS idx_auth_attempts_ip_time
+        ON auth_attempts(ip_hash, created_at);
+      `);
+
       // Seed default settings row if absent
       const existing = await client.execute(
         "SELECT id FROM settings WHERE id = 1 LIMIT 1;"

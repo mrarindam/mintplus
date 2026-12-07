@@ -57,6 +57,23 @@ export async function GET(req: Request) {
       redirectUri,
     });
 
+    // Strict owner email lock: prevent any unauthorized Gmail from replacing owner's calendar
+    const allowedGoogleEmail = (
+      process.env.ALLOWED_GOOGLE_EMAIL?.trim() ||
+      process.env.APP_LOGIN_EMAIL?.trim() ||
+      ""
+    ).toLowerCase();
+
+    if (
+      allowedGoogleEmail &&
+      tokens.email &&
+      tokens.email.toLowerCase() !== allowedGoogleEmail
+    ) {
+      throw new Error(
+        `Access denied: only ${allowedGoogleEmail} is authorized to connect Google Calendar.`
+      );
+    }
+
     await db
       .update(settings)
       .set({

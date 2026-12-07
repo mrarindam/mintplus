@@ -26,6 +26,10 @@ Copy `.env.example` to `.env.local` locally, or add these keys in **Vercel → S
 
 | Variable | Required | Description |
 | :--- | :--- | :--- |
+| `APP_LOGIN_EMAIL` | **Yes (Security)** | The sole owner email allowed to unlock MintPulse. |
+| `APP_PASSWORD` | **Yes (Security)** | Secret owner passcode/PIN (fail-closed — all pages & APIs stay locked without it). |
+| `APP_SESSION_SECRET` | **Yes (Security)** | Random 64-char hex key used to sign `HttpOnly` HMAC-SHA256 session cookies. |
+| `ALLOWED_GOOGLE_EMAIL` | Recommended | Locks Google Calendar OAuth strictly to this Gmail address. |
 | `DATABASE_URL` | **Yes (Prod)** | Turso LibSQL URL (`libsql://your-db.turso.io`). Falls back to local `./data/mintpulse.db` if omitted locally. |
 | `DATABASE_AUTH_TOKEN` | **Yes (Prod)** | Turso Read/Write auth token (free at <https://turso.tech>, no card needed). |
 | `GOOGLE_CLIENT_ID` | **Yes (G-Cal)** | Google Cloud OAuth 2.0 Web Client ID for instant Google Calendar multi-popup sync. |
